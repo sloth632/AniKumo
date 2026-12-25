@@ -3,6 +3,7 @@ package com.anikumo.app
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -71,6 +72,7 @@ fun AnikumoApp(token: String?, onLogout: () -> Unit) {
         "More" to Icons.Filled.MoreHoriz
     )
     var selected by remember { mutableIntStateOf(0) }
+    var openId by remember { mutableStateOf<Int?>(null) }
 
     Scaffold(
         bottomBar = {
@@ -78,7 +80,10 @@ fun AnikumoApp(token: String?, onLogout: () -> Unit) {
                 tabs.forEachIndexed { index, tab ->
                     NavigationBarItem(
                         selected = selected == index,
-                        onClick = { selected = index },
+                        onClick = {
+                            selected = index
+                            openId = null
+                        },
                         icon = { Icon(tab.second, contentDescription = tab.first) },
                         label = { Text(tab.first) }
                     )
@@ -88,11 +93,15 @@ fun AnikumoApp(token: String?, onLogout: () -> Unit) {
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             when (selected) {
-                0 -> DiscoverScreen()
-                1 -> LibraryScreen(token = token, onLogout = onLogout)
+                0 -> DiscoverScreen(onOpen = { openId = it })
+                1 -> LibraryScreen(token = token, onLogout = onLogout, onOpen = { openId = it })
                 else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(tabs[selected].first)
                 }
+            }
+            openId?.let { id ->
+                BackHandler { openId = null }
+                DetailsScreen(id = id, token = token, onBack = { openId = null })
             }
         }
     }
