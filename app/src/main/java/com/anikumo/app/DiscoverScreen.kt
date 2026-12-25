@@ -1,6 +1,7 @@
 package com.anikumo.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,7 +34,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun DiscoverScreen() {
+fun DiscoverScreen(onOpen: (Int) -> Unit) {
     var sections by remember { mutableStateOf<List<Pair<String, List<Media>>>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -65,7 +66,7 @@ fun DiscoverScreen() {
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(section.second) { media ->
-                    PosterCard(media)
+                    PosterCard(media) { onOpen(media.id) }
                 }
             }
         }
@@ -73,12 +74,13 @@ fun DiscoverScreen() {
 }
 
 @Composable
-fun PosterCard(media: Media) {
+fun PosterCard(media: Media, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .width(118.dp)
             .height(172.dp)
             .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
     ) {
         AsyncImage(
             model = media.cover,
