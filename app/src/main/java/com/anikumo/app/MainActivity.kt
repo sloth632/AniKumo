@@ -21,7 +21,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,12 +73,6 @@ fun AnikumoApp(token: String?, onLogout: () -> Unit) {
     )
     var selected by remember { mutableIntStateOf(0) }
     var openId by remember { mutableStateOf<Int?>(null) }
-    var libraryRevision by remember { mutableIntStateOf(0) }
-
-    val closeDetails = {
-        openId = null
-        libraryRevision++
-    }
 
     Scaffold(
         bottomBar = {
@@ -89,7 +82,7 @@ fun AnikumoApp(token: String?, onLogout: () -> Unit) {
                         selected = selected == index,
                         onClick = {
                             selected = index
-                            if (openId != null) closeDetails()
+                            openId = null
                         },
                         icon = { Icon(tab.second, contentDescription = tab.first) },
                         label = { Text(tab.first) }
@@ -101,16 +94,14 @@ fun AnikumoApp(token: String?, onLogout: () -> Unit) {
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             when (selected) {
                 0 -> DiscoverScreen(onOpen = { openId = it })
-                1 -> key(libraryRevision) {
-                    LibraryScreen(token = token, onLogout = onLogout, onOpen = { openId = it })
-                }
+                1 -> LibraryScreen(token = token, onLogout = onLogout, onOpen = { openId = it })
                 else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(tabs[selected].first)
                 }
             }
             openId?.let { id ->
-                BackHandler { closeDetails() }
-                DetailsScreen(id = id, token = token, onBack = closeDetails)
+                BackHandler { openId = null }
+                DetailsScreen(id = id, token = token, onBack = { openId = null })
             }
         }
     }
