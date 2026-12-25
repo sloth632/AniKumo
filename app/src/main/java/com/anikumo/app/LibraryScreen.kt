@@ -36,7 +36,7 @@ import kotlinx.coroutines.withContext
 const val ANILIST_CLIENT_ID = "61490"
 
 @Composable
-fun LibraryScreen(token: String?, onLogout: () -> Unit) {
+fun LibraryScreen(token: String?, onLogout: () -> Unit, onOpen: (Int) -> Unit) {
     val context = LocalContext.current
 
     if (token == null) {
@@ -96,7 +96,7 @@ fun LibraryScreen(token: String?, onLogout: () -> Unit) {
                 modifier = Modifier.fillMaxSize()
             ) {
                 items(lists[current].second) { media ->
-                    PosterCard(media)
+                    PosterCard(media) { onOpen(media.id) }
                 }
             }
         }
