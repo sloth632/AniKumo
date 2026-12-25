@@ -25,10 +25,30 @@ private fun JSONObject.text(key: String): String? =
     if (isNull(key)) null else optString(key).ifBlank { null }
 
 object DetailsApi {
+    private fun postGraphQL(query: String, token: String?, variables: JSONObject? = null): JSONObject {
+        val conn = URL("https://graphql.anilist.co").openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.setRequestProperty("Accept", "application/json")
+        if (token != null) conn.setRequestProperty("Authorization", "Bearer $token")
+        conn.doOutput = true
+
+        val payload = JSONObject().put("query", query)
+        if (variables != null) payload.put("variables", variables)
+
+        conn.outputStream.use { it.write(payload.toString().toByteArray()) }
+        val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
+        val json = JSONObject(stream.bufferedReader().use { it.readText() })
+        if (json.has("errors")) {
+            throw Exception(json.getJSONArray("errors").getJSONObject(0).optString("message", "AniList error"))
+        }
+        return json
+    }
+
     fun fetch(id: Int, token: String?): Details {
         val query = """
-            query {
-              Media(id: $id) {
+            query(${'$'}id: Int) {
+              Media(id: ${'$'}id) {
                 title { romaji english }
                 coverImage { large }
                 bannerImage
@@ -45,19 +65,8 @@ object DetailsApi {
             }
         """.trimIndent()
 
-        val conn = URL("https://graphql.anilist.co").openConnection() as HttpURLConnection
-        conn.requestMethod = "POST"
-        conn.setRequestProperty("Content-Type", "application/json")
-        conn.setRequestProperty("Accept", "application/json")
-        if (token != null) conn.setRequestProperty("Authorization", "Bearer $token")
-        conn.doOutput = true
-        val body = JSONObject().put("query", query).toString()
-        conn.outputStream.use { it.write(body.toByteArray()) }
-        val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
-        val json = JSONObject(stream.bufferedReader().use { it.readText() })
-        if (json.has("errors")) {
-            throw Exception(json.getJSONArray("errors").getJSONObject(0).optString("message", "AniList error"))
-        }
+        val vars = JSONObject().put("id", id)
+        val json = postGraphQL(query, token, vars)
 
         val m = json.getJSONObject("data").getJSONObject("Media")
         val t = m.getJSONObject("title")
@@ -90,5 +99,25 @@ object DetailsApi {
             listStatus = entry?.text("status"),
             progress = entry?.optInt("progress") ?: 0
         )
+    }
+
+    fun saveEntry(id: Int, token: String, status: String?, progress: Int): Pair<String?, Int> {
+        val mutation = """
+            mutation(${'$'}mediaId: Int, ${'$'}progress: Int, ${'$'}status: MediaListStatus) {
+              SaveMediaListEntry(mediaId: ${'$'}mediaId, progress: ${'$'}progress, status: ${'$'}status) {
+                status
+                progress
+              }
+            }
+        """.trimIndent()
+
+        val vars = JSONObject()
+            .put("mediaId", id)
+            .put("progress", progress)
+            .put("status", status ?: JSONObject.NULL)
+
+        val json = postGraphQL(mutation, token, vars)
+        val entry = json.getJSONObject("data").getJSONObject("SaveMediaListEntry")
+        return entry.text("status") to entry.optInt("progress")
     }
 }
