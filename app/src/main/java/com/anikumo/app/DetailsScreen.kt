@@ -2,28 +2,36 @@ package com.anikumo.app
 
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -32,7 +40,10 @@ fun DetailsScreen(id: Int, token: String?, onBack: () -> Unit) {
     var error by remember(id) { mutableStateOf<String?>(null) }
     var showTrailer by remember(id) { mutableStateOf(false) }
     var expanded by remember(id) { mutableStateOf(false) }
+    var showStatusDialog by remember(id) { mutableStateOf(false) }
+    var isSaving by remember(id) { mutableStateOf(false) }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     fun open(url: String) {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -101,18 +112,20 @@ fun DetailsScreen(id: Int, token: String?, onBack: () -> Unit) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Button(onClick = { open(d.siteUrl) }) {
+                        Button(onClick = {
+                            if (token != null) showStatusDialog = true else open(d.siteUrl)
+                        }) {
                             val label = when (d.listStatus) {
                                 "CURRENT" -> "Watching"
                                 "PLANNING" -> "Planning"
                                 "COMPLETED" -> "Completed"
-                                "PAUSED" -> "On hold"
+                                "PAUSED" -> "Paused"
                                 "DROPPED" -> "Dropped"
-                                "REPEATING" -> "Repeating"
+                                "REPEATING" -> "Rewatching"
                                 else -> null
                             }
                             val total = if (d.episodes > 0) d.episodes.toString() else "?"
-                            Text(if (label == null) "Open on AniList" else "$label · ${d.progress}/$total")
+                            Text(if (label == null) "Add to List" else "$label · ${d.progress}/$total")
                         }
                         TextButton(
                             onClick = { showTrailer = !showTrailer },
@@ -186,6 +199,177 @@ fun DetailsScreen(id: Int, token: String?, onBack: () -> Unit) {
                     }
                 }
             }
+
+            if (showStatusDialog && token != null) {
+                StatusProgressDialog(
+                    currentStatus = d.listStatus,
+                    currentProgress = d.progress,
+                    totalEpisodes = d.episodes,
+                    isSaving = isSaving,
+                    onDismiss = { showStatusDialog = false },
+                    onSave = { newStatus, newProgress ->
+                        scope.launch {
+                            isSaving = true
+                            try {
+                                val (savedStatus, savedProgress) = withContext(Dispatchers.IO) {
+                                    DetailsApi.saveEntry(id, token, newStatus, newProgress)
+                                }
+                                details = d.copy(listStatus = savedStatus, progress = savedProgress)
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "Failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                            } finally {
+                                isSaving = false
+                            }
+                        }
+                    }
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun StatusProgressDialog(
+    currentStatus: String?,
+    currentProgress: Int,
+    totalEpisodes: Int,
+    isSaving: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String?, Int) -> Unit
+) {
+    val statuses = listOf(
+        "CURRENT" to "Watching",
+        "PLANNING" to "Planning",
+        "COMPLETED" to "Completed",
+        "PAUSED" to "Paused",
+        "DROPPED" to "Dropped",
+        "REPEATING" to "Rewatching"
+    )
+    var selectedStatus by remember(currentStatus) { mutableStateOf(currentStatus) }
+    var progress by remember(currentProgress) { mutableIntStateOf(currentProgress) }
+    val totalText = if (totalEpisodes > 0) totalEpisodes.toString() else "?"
+    val accent = Color(0xFF2B7A8B)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF0B1416),
+        title = {
+            Text(
+                "Status",
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                statuses.chunked(3).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowItems.forEach { (key, label) ->
+                            val isSelected = selectedStatus == key
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (isSelected) accent else Color.Transparent)
+                                    .clickable(enabled = !isSaving) {
+                                        selectedStatus = key
+                                        onSave(key, progress)
+                                    }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    label,
+                                    color = if (isSelected) Color.White else Color(0xFFB8C7CA),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "Progress",
+                        color = Color(0xFFB8C7CA),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xFF1A2528))
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                progress.toString(),
+                                color = Color.White,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                "/ $totalText",
+                                color = Color(0xFFB8C7CA),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+
+                        IconButton(
+                            onClick = {
+                                val next = if (totalEpisodes > 0) {
+                                    (progress + 1).coerceAtMost(totalEpisodes)
+                                } else {
+                                    progress + 1
+                                }
+                                progress = next
+                                onSave(selectedStatus ?: "CURRENT", next)
+                            },
+                            enabled = !isSaving,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(accent)
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = "+1 Episode", tint = Color.White)
+                        }
+
+                        IconButton(
+                            onClick = {
+                                val next = if (totalEpisodes > 0) totalEpisodes else progress + 1
+                                val newStatus = if (totalEpisodes > 0) "COMPLETED" else (selectedStatus ?: "CURRENT")
+                                progress = next
+                                selectedStatus = newStatus
+                                onSave(newStatus, next)
+                            },
+                            enabled = !isSaving,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(accent)
+                        ) {
+                            Icon(Icons.Filled.SkipNext, contentDescription = "Finish", tint = Color.White)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(if (isSaving) "Saving..." else "Done", color = accent)
+            }
+        }
+    )
 }
