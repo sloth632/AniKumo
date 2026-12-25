@@ -82,7 +82,7 @@ fun AnikumoApp() {
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             if (selected == 0) {
-                DiscoverTab()
+                DiscoverScreen()
             } else {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(tabs[selected].first)
