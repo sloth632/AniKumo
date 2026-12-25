@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -147,29 +146,14 @@ fun DetailsScreen(id: Int, token: String?, onBack: () -> Unit) {
                                 style = MaterialTheme.typography.titleMedium,
                                 modifier = Modifier.padding(16.dp)
                             )
-                            Box(
-                                Modifier
+                            TrailerPlayer(
+                                url = trailerUrl,
+                                modifier = Modifier
                                     .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
                                     .fillMaxWidth()
                                     .aspectRatio(16f / 9f)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .clickable { open(trailerUrl) },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                AsyncImage(
-                                    model = d.trailerThumb,
-                                    contentDescription = "Play trailer",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                                Surface(shape = RoundedCornerShape(50)) {
-                                    Icon(
-                                        Icons.Filled.PlayArrow,
-                                        contentDescription = null,
-                                        modifier = Modifier.padding(12.dp).size(32.dp)
-                                    )
-                                }
-                            }
+                            )
                         }
                     }
                 }
