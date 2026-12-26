@@ -89,15 +89,19 @@ fun PosterCard(media: Media, onClick: () -> Unit) {
             modifier = Modifier.fillMaxSize()
         )
         Text(
-            text = media.title,
-            color = Color.White,
-            fontSize = 11.sp,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .background(Color(0xCC000000))
-                .padding(6.dp)
-        )
+            
+             text = media.title,
+             color = Color.White,
+             fontSize = 11.sp,
+             lineHeight = 14.sp,
+             maxLines = 2,
+             overflow = TextOverflow.Ellipsis,
+             style = androidx.compose.ui.text.TextStyle(
+             shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 8f)
+    ),
+    modifier = Modifier
+        .align(Alignment.BottomStart)
+        .padding(6.dp)
+)
     }
 }
